@@ -1,0 +1,84 @@
+name: MoE 2421 exact donor source only
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2421-donors-20261205']
+    paths: ['.github/workflows/moe-2421-donor-readonly-once.yml']
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download exact two scoped official Aslain donor archives and CN catalog
+        shell: bash
+        run: |
+          mkdir -p source
+          python3 - <<'PY'
+          import urllib.request, hashlib, pathlib, json, zipfile, io, xml.etree.ElementTree as ET
+          from urllib.parse import urljoin
+          from html.parser import HTMLParser
+          out=pathlib.Path('source')
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          def get(u):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'NAJXBox-MoE-readonly-audit/1.0','Cache-Control':'no-cache'}),timeout=40) as r:
+                  return r.read(16*1024*1024+1),r.geturl()
+          cfg_url='https://repo.aslain.com/wot_modmanager/2.4.2.1/Configuration'
+          expected_cfg='0e366d4bfbeb7735e58db7d40d4b05b32b0591a52301c57dc71b7f7065e28a6d'
+          donors=[
+            ('MarksOnGun_Gun_Marks_Calculator','../Files/MarksOnGun/MarksOnGun_Gun_Marks_Calculator_613a4d74.zip','tv.protanki.gunmarkscalc_8.1.29.wotmod','7d895013f1fe4eb06f7ea7c499a318dc77626ca5301bbd0df1ed8871069199fd'),
+            ('MarksOnGun_Expected_Vehicle_Values','../Files/MarksOnGun/MarksOnGun_Expected_Vehicle_Values_3d09e784.zip','champi.expectedvehiclevalues2_2.07.001.wotmod','c41a02f885ee5e72566b7c88b47284296a9fe80179af581cd3ffc0a9eb982587')]
+          receipt={'classification':'SOURCE_ONLY_NOT_CANDIDATE','config':{},'donors':[],'cn':{}}
+          try:
+              b,u=get(cfg_url)
+              (out/'Configuration').write_bytes(b)
+              root=ET.fromstring(b)
+              receipt['config']=dict(url=u,sha256=sha(b),version=root.get('ContentVersion'))
+              assert sha(b)==expected_cfg,'LIVE_CONFIG_DRIFT'
+              for mid,rel,_,_ in donors:
+                  matches=[e for e in root.iter('Mod') if e.get('Id')==mid]
+                  assert len(matches)==1 and matches[0].get('File')==rel
+              receipt['config']['status']='EXACT'
+          except Exception as e:
+              receipt['config']['error']=repr(e)
+          for mid,rel,member,expected in donors:
+              # URLs independently grounded in already archived exact #02 Configuration.
+              url=urljoin(cfg_url,rel)
+              record=dict(id=mid,url=url,expectedClassicWotmodSHA256=expected)
+              try:
+                  data,final=get(url)
+                  assert len(data)<=16*1024*1024
+                  with zipfile.ZipFile(io.BytesIO(data)) as z:
+                      assert z.testzip() is None
+                      paths=[i for i in z.infolist() if not i.is_dir()]
+                      record['members']=[dict(path=i.filename,bytes=i.file_size,sha256=sha(z.read(i))) for i in paths]
+                      hit=[i for i in paths if i.filename.rsplit('/',1)[-1]==member]
+                      assert len(hit)==1,'DONOR_VERSION_OR_PATH_DRIFT'
+                      raw=z.read(hit[0])
+                      with zipfile.ZipFile(io.BytesIO(raw)) as w:
+                          assert w.testzip() is None
+                          record['inner']=[dict(path=i.filename,method=i.compress_type,bytes=i.file_size,sha256=sha(w.read(i))) for i in w.infolist()]
+                      record.update(finalUrl=final,archiveSHA256=sha(data),archiveBytes=len(data),wotmodSHA256=sha(raw),wotmodBytes=len(raw),classicIdentityMatch=sha(raw)==expected,status='RAW_DONOR_VERIFIED')
+                      (out/rel.rsplit('/',1)[-1]).write_bytes(data)
+                      (out/member).write_bytes(raw)
+              except Exception as e:
+                  record.update(status='NOT_VERIFIED',error=repr(e))
+              receipt['donors'].append(record)
+          try:
+              cn='https://wotbox.ouj.com/pluginDetail2021.php?pId=313&vId=0'
+              b,u=get(cn)
+              (out/'CN_official_catalog.html').write_bytes(b)
+              receipt['cn']=dict(url=u,bytes=len(b),sha256=sha(b),status='CATALOG_ONLY_NOT_RAW_WBP')
+          except Exception as e:
+              receipt['cn']=dict(status='CATALOG_NOT_VERIFIED',error=repr(e))
+          (out/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
+          print(json.dumps({k:v if k!='donors' else [{a:b for a,b in d.items() if a not in ('inner','members')} for d in v] for k,v in receipt.items()},indent=2))
+          PY
+      - name: Archive raw source receipt only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOE2421-scoped-original-donor-source
+          path: source/
+          retention-days: 1
+          if-no-files-found: error
