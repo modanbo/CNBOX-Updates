@@ -1,0 +1,79 @@
+name: MoE CN and historical donor read-only intake
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2421-donors-20261205']
+    paths: ['.github/workflows/moe-cn-and-history-readonly-once.yml']
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch historical official archives and current CN catalog download target
+        shell: bash
+        run: |
+          mkdir -p source
+          python3 - <<'PY'
+          import urllib.request, urllib.error, hashlib, pathlib, json, zipfile, io
+          from urllib.parse import urljoin,urlparse
+          from html.parser import HTMLParser
+          out=pathlib.Path('source')
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          def get(u):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'NAJXBox-MoE-readonly-audit/1.0','Cache-Control':'no-cache'}),timeout=45) as r:
+                  return r.read(16*1024*1024+1),r.geturl(),dict(r.headers)
+          receipt={'classification':'SOURCE_ONLY_NOT_CANDIDATE','old':[],'cn':{}}
+          old=[('MarksOnGun_Gun_Marks_Calculator_a834e732.zip','3df826d272877fca504b48d968b68e4e82e7118ba7da17c27ae61c5fc24201ee'),('MarksOnGun_Expected_Vehicle_Values_2edd8787.zip','4fcb507d6ab133b959c99fa18af5c917e98b824f7a2b0e86210db5a3df87555c')]
+          for name,expected in old:
+              u='https://repo.aslain.com/wot_modmanager/Files/MarksOnGun/'+name
+              rec=dict(name=name,url=u,expected=expected)
+              try:
+                  b,final,h=get(u)
+                  assert len(b)<=16*1024*1024
+                  with zipfile.ZipFile(io.BytesIO(b)) as z:
+                      assert z.testzip() is None
+                  rec.update(status='EXACT' if sha(b)==expected else 'DIFFERENT_SOURCE_DO_NOT_BASELINE',sha256=sha(b),bytes=len(b),finalUrl=final)
+                  (out/name).write_bytes(b)
+              except Exception as e:
+                  rec.update(status='NOT_VERIFIED',error=repr(e))
+              receipt['old'].append(rec)
+          class Links(HTMLParser):
+              def __init__(self): super().__init__(); self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='a' and 'btn-download' in a.get('class','').split():
+                      self.links.append(a.get('href',''))
+          try:
+              cat='https://wotbox.ouj.com/pluginDetail2021.php?pId=313&vId=0'
+              b,final,h=get(cat)
+              (out/'CN_catalog.html').write_bytes(b)
+              receipt['cn']['catalog']=dict(url=final,sha256=sha(b),bytes=len(b))
+              p=Links();p.feed(b.decode('utf-8',errors='replace'))
+              assert len(p.links)==1
+              u=urljoin(final,p.links[0]);assert urlparse(u).scheme in ('http','https') and urlparse(u).hostname=='wotbox.ouj.com'
+              receipt['cn']['downloadEntry']=u
+              try:
+                  b,final,h=get(u)
+                  assert len(b)<=16*1024*1024
+                  receipt['cn']['response']=dict(url=final,sha256=sha(b),bytes=len(b),contentType=h.get('Content-Type'),contentDisposition=h.get('Content-Disposition'))
+                  (out/'CN_download_response.raw').write_bytes(b)
+                  if zipfile.is_zipfile(io.BytesIO(b)):
+                      with zipfile.ZipFile(io.BytesIO(b)) as z:
+                          assert z.testzip() is None
+                          receipt['cn']['members']=[dict(path=i.filename,bytes=i.file_size,sha256=sha(z.read(i))) for i in z.infolist()]
+                      receipt['cn']['status']='ZIP_FORMAT_RESPONSE_VALID_VERIFY_WBP_OWNER'
+                  else: receipt['cn']['status']='DOWNLOAD_RESPONSE_NOT_ZIP_NO_WBP_CLAIM'
+              except Exception as e: receipt['cn'].update(status='DOWNLOAD_NOT_VERIFIED',error=repr(e))
+          except Exception as e: receipt['cn'].update(status='CATALOG_OR_LINK_NOT_VERIFIED',error=repr(e))
+          (out/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
+          print(json.dumps(receipt,indent=2))
+          PY
+      - name: Archive original source and receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOE2421-cn-and-history-source
+          path: source/
+          retention-days: 1
+          if-no-files-found: error
