@@ -1,0 +1,52 @@
+name: MoE historical EVV original from exact old installer only
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2421-donors-20261205']
+    paths: ['.github/workflows/moe-historical-evv-original-once.yml']
+jobs:
+  source-only:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify old original installer and extract only historical EVV source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue'
+          New-Item -ItemType Directory -Force -Path source,tool,work,out | Out-Null
+          $record=[ordered]@{classification='HISTORICAL_SOURCE_ONLY_NOT_MANUFACTURE';status='NOT_VERIFIED'}
+          try {
+            $name='Aslains_WoT_Modpack_Installer_v.2.4.0.1_05.exe'
+            $url='https://filez.aslain.com/'+$name
+            $exe=Join-Path work $name
+            $record['url']=$url
+            Invoke-WebRequest -Uri $url -OutFile $exe -TimeoutSec 120
+            $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+            $record['installerSHA256']=$sha
+            if($sha -ne 'a272ba2c6ad61a602ecd2088f8d691be831a4905b10659f198bd84a2989e95d8'){throw 'ARCHIVED_OLD_INSTALLER_SHA_MISMATCH'}
+            $toolUrl='https://raw.githubusercontent.com/jrathlev/InnoUnpacker-Windows-GUI/6fb49264aacf512a093e7b4fc6fb3dd266dad31a/innounp-2/bin/innounp-2.zip'
+            Invoke-WebRequest -Uri $toolUrl -OutFile tool/innounp-2.zip -TimeoutSec 120
+            if((Get-FileHash -Algorithm SHA256 tool/innounp-2.zip).Hash.ToLowerInvariant() -ne 'f2f037fdbc63de31248efae9ccb294398d160dc0cbad5f36d14c2f159e17bbf5'){throw 'EXTRACTOR_SHA_MISMATCH'}
+            Expand-Archive tool/innounp-2.zip -DestinationPath tool/innounp -Force
+            $iu=(Get-ChildItem tool/innounp -Recurse -Filter innounp.exe | Select-Object -First 1).FullName
+            if(-not $iu){throw 'EXTRACTOR_MISSING'}
+            & $iu -h -o -b -y -q -a -m -x '-dout' $exe 2>&1 | Out-File -Encoding utf8 source/old_extract.log
+            if($LASTEXITCODE -ne 0){throw ('EXTRACTOR_FAILED '+$LASTEXITCODE)}
+            $matches=@(Get-ChildItem out -Recurse -File -Filter 'champi.expectedvehiclevalues2_2.05.000.wotmod')
+            $valid=@($matches|Where-Object{(Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLowerInvariant() -eq '0bca710cb4d112659f8286b0a006b7375e39eccaadada79a477e0589e8d50b2e'})
+            if($valid.Count -lt 1){throw 'EXACT_HISTORICAL_EVV_NOT_PRESENT'}
+            Copy-Item -LiteralPath $valid[0].FullName -Destination source/champi.expectedvehiclevalues2_2.05.000.wotmod
+            python -c "import zipfile; z=zipfile.ZipFile('source/champi.expectedvehiclevalues2_2.05.000.wotmod'); assert z.testzip() is None; print(len(z.namelist()))"
+            if($LASTEXITCODE -ne 0){throw 'EVV_CRC_FAIL'}
+            $record['status']='EXACT_HISTORICAL_EVV_SOURCE_VERIFIED'
+            $record['wotmodSHA256']='0bca710cb4d112659f8286b0a006b7375e39eccaadada79a477e0589e8d50b2e'
+          } catch {$record['error']=$_.Exception.Message}
+          $record | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 source/receipt.json
+          $record | ConvertTo-Json -Depth 5 | Write-Host
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MOE2421-historical-evv-source
+          path: source/
+          retention-days: 1
