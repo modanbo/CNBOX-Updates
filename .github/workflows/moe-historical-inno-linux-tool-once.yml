@@ -1,0 +1,46 @@
+name: MoE historical offline extraction tool only
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2421-donors-20261205']
+    paths: ['.github/workflows/moe-historical-inno-linux-tool-once.yml']
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Build previously pinned read-only parser for local original extraction
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source
+          git clone --filter=blob:none https://github.com/russellbanks/inno.git tool
+          git -C tool checkout aacca522b84cca0a2b3446b31ecb276112be1f95
+          test "$(git -C tool rev-parse HEAD)" = aacca522b84cca0a2b3446b31ecb276112be1f95
+          python3 - <<'PY'
+          from pathlib import Path
+          def patch(path,old,new):
+              p=Path(path); s=p.read_text(); assert s.count(old)==1,(path,s.count(old));p.write_text(s.replace(old,new))
+          patch('tool/core/src/lib.rs','pub const MAX_SUPPORTED_VERSION: InnoVersion = InnoVersion::new(7, 0, u8::MAX, u8::MAX);','pub const MAX_SUPPORTED_VERSION: InnoVersion = InnoVersion::new(7, 1, u8::MAX, u8::MAX);')
+          patch('tool/core/src/header/mod.rs','header.base_filename = reader.read_pascal_string()?;','if version < 7.1 { header.base_filename = reader.read_pascal_string()?; }')
+          patch('tool/core/src/wizard.rs','        Ok(wizard)','''        if version >= 6.5 && header.seven_zip_library_name().is_some_and(|n| !n.is_empty()) {
+                      let native_sevenzip_dll = reader.read_raw_pascal_string()?;
+                      if native_sevenzip_dll.len() < 2 || &native_sevenzip_dll[..2] != b"MZ" {
+                          return Err(io::Error::new(io::ErrorKind::InvalidData, "SevenZipDLL lacks native MZ header"));
+                      }
+                  }
+                  Ok(wizard)''')
+          PY
+          git -C tool diff > source/parser.patch
+          rustup toolchain install 1.93.0 --profile minimal
+          (cd tool && cargo +1.93.0 build --release --locked -p innex)
+          cp tool/target/release/innex source/innex
+          sha256sum source/innex source/parser.patch > source/SHA256SUMS.txt
+          source/innex --help > source/help.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MOE-historical-readonly-innex-linux
+          path: source/
+          retention-days: 1
