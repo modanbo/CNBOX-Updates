@@ -1,69 +1,85 @@
-name: CNBOX Box 2411 live scoped native source probe
+name: CNBOX isolated current-source acquisition probe
 on:
   push:
-    paths:
-      - '.github/workflows/cnbox-box-2411-live-native-source-probe.yml'
+    branches: ['probe/aslain-source-2421-20261205']
+    paths: ['.github/workflows/cnbox-box-2411-live-native-source-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  box-native-probe:
+  acquire:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Fetch native source and record Box-only owner path references
+      - name: Fetch official page and independently acquire exact current Configuration and Classic EXE
         shell: bash
         run: |
-          set -euo pipefail
-          mkdir -p source evidence
-          python - <<'PY'
-          import datetime, hashlib, json, pathlib, re, urllib.request, xml.etree.ElementTree as ET
-          url='https://repo.aslain.com/wot_modmanager/2.4.1.1/Configuration'
-          req=urllib.request.Request(url,headers={'User-Agent':'CNBOX-Box-source-intake/1.0'})
+          python3 - <<'PY'
+          import hashlib,html,json,pathlib,re,urllib.request,xml.etree.ElementTree as ET,datetime
+          out=pathlib.Path('source'); out.mkdir()
+          receipt={'classification':'ISOLATED_READ_ONLY_SOURCE_ACQUISITION_NOT_MANUFACTURE','timeUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'formalReleaseChanged':False,'sources':[]}
+          expected_version='2.4.2.1 #02'
+          expected_sha='f9eccce79b49c37fd1b8f98fdd3c85e00f2789f4679d74c3235d719375cc5017'
+          official='https://aslain.com/index.php?/topic/13-aslains-wot-modpack/'
+          filename='Aslains_WoT_Modpack_Installer_v.2.4.2.1_02.exe'
+          def fetch(url,limit,timeout):
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 CNBOX-Source-Intake','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=timeout) as r:
+                  data=r.read(limit+1)
+                  if len(data)>limit: raise ValueError('SIZE_LIMIT_EXCEEDED')
+                  if r.status!=200 or not data: raise ValueError('EMPTY_OR_NON200')
+                  return data,r.geturl()
+          def add(label,url,data,final,**fields):
+              rec={'kind':label,'url':url,'finalUrl':final,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),**fields}
+              receipt['sources'].append(rec); print(json.dumps(rec),flush=True)
+          def error(label,url,e):
+              rec={'kind':label,'url':url,'status':'NOT_VERIFIED','error':str(e)}
+              receipt['sources'].append(rec); print(json.dumps(rec),flush=True)
+          official_ok=False
           try:
-              with urllib.request.urlopen(req,timeout=100) as resp:
-                  raw=resp.read()
-                  http=resp.status
-          except Exception as e:
-              print('LIVE_NATIVE_HTTP_FAILED '+repr(e),flush=True)
-              raise
-          if not raw or http != 200: raise RuntimeError('EMPTY_OR_NON200_CONFIG')
-          pathlib.Path('source/Configuration').write_bytes(raw)
-          root=ET.fromstring(raw)
-          version=root.attrib.get('ContentVersion','NOT_VERIFIED')
-          sha=hashlib.sha256(raw).hexdigest()
-          # Limit scoped metadata to XVM/OpenWG/Box player-panel and marker owner dependency paths.
-          pattern=re.compile(r'xvm|openwg|playerspanel|player_panels|vehiclemarker|battleloading|modxvm|implicit_cond02',re.I)
-          owners=[]
-          for el in root.iter():
-              if el.tag.split('}')[-1].lower() not in ('mod','package'): continue
-              attrs={str(k):str(v) for k,v in el.attrib.items()}
-              if attrs.get('File') and pattern.search(attrs['File']):
-                  owners.append(attrs)
-          owners=sorted(owners,key=lambda x:json.dumps(x,sort_keys=True))
-          names=('Implicit_cond02_xvm_modpack_722b7070.zip','Implicit_xvm_592411f7.zip','Implicit_xvm_shared_c35655e9.zip')
-          flat=json.dumps(owners,ensure_ascii=False)
-          report={'checkedUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'source':url,
-                  'HTTP':http,'contentVersion':version,'configurationSHA256':sha,'configurationBytes':len(raw),
-                  'previousKnown03ContentVersion':'v2.4.1.1 #03 (2026.11.01)',
-                  'previousKnown03RawSHA256':'4bea638a8737141807e09b0081eee4325f70ad8a8d93f81a053c042046536958',
-                  'scopedFileReferenceCount':len(owners),
-                  'threePriorCriticalSourceReferencesPresent':{n:(n in flat) for n in names},
-                  'classification':'RAW_SOURCE_ONLY; not selected-Choice audit, binary member audit, actual installed proof or Runtime',
-                  'formalReleaseChanged':False}
-          pathlib.Path('evidence/BOX_SCOPED_NATIVE_SOURCE_PROBE.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-          pathlib.Path('evidence/BOX_SCOPED_FILE_REFERENCES.json').write_text(json.dumps(owners,ensure_ascii=False,indent=2),encoding='utf-8')
-          print('CNBOX_BOX_SOURCE_PROBE '+json.dumps(report,ensure_ascii=False),flush=True)
-          if not re.search(r'2\.4\.1\.1\s*#\s*0?4\b',version):
-              print('LIVE_CONTENTVERSION_NOT_04_REQUIRE_RECONCILIATION '+version,flush=True)
+              raw,final=fetch(official,8000000,40)
+              page=html.unescape(raw.decode('utf-8','replace'))
+              if filename not in page or expected_sha not in page.lower() or not re.search(r'2\.4\.2\.1\s*#\s*02\b',page,re.I):
+                  raise ValueError('LIVE_OFFICIAL_TARGET_OR_SHA_NOT_CONFIRMED')
+              add('official',official,raw,final,advertisedSHA256=expected_sha,version=expected_version)
+              (out/'official_page.html').write_bytes(raw)
+              official_ok=True
+          except Exception as e: error('official',official,e)
+          cfg='https://repo.aslain.com/wot_modmanager/2.4.2.1/Configuration'
+          config_ok=False
+          try:
+              raw,final=fetch(cfg,8000000,45)
+              v=ET.fromstring(raw).attrib.get('ContentVersion','')
+              if not re.fullmatch(r'v?2\.4\.2\.1\s*#\s*0?2(?:\s*\([^)]*\))?',v): raise ValueError('NATIVE_CONTENT_VERSION_MISMATCH '+v)
+              (out/'Configuration').write_bytes(raw)
+              add('native',cfg,raw,final,ContentVersion=v)
+              config_ok=True
+          except Exception as e: error('native',cfg,e)
+          exe_ok=False
+          if official_ok:
+              for url in ('https://filez.aslain.com/'+filename,'https://hjundaj.com/files/modpacks/Aslain/'+filename):
+                  try:
+                      raw,final=fetch(url,200000000,120)
+                      if len(raw)<10000000 or raw[:2]!=b'MZ' or hashlib.sha256(raw).hexdigest()!=expected_sha:
+                          raise ValueError('OFFICIAL_EXE_SHA_OR_PE_GATE_FAIL')
+                      (out/filename).write_bytes(raw)
+                      add('classic_exe',url,raw,final,advertisedSHA256=expected_sha,officialSHA256Match=True)
+                      exe_ok=True
+                      break
+                  except Exception as e: error('classic_exe',url,e)
+          receipt['officialVerified']=official_ok
+          receipt['nativeVerified']=config_ok
+          receipt['exeVerified']=exe_ok
+          receipt['driveArchive']='PENDING'
+          receipt['status']='RAW_SOURCE_ACQUIRED_NOT_ARCHIVED' if official_ok and config_ok and exe_ok else 'SOURCE_PARTIAL'
+          (out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          if not (official_ok and config_ok and exe_ok): raise SystemExit(2)
           PY
-      - name: Preserve exact source and method-scoped reference evidence for Drive handoff
+      - name: Preserve original bytes and receipt for Drive transfer
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CNBOX-BOX2411-LIVE-NATIVE-SOURCE-PROBE
-          path: |
-            source/
-            evidence/
+          name: aslain-2421-02-isolated-source
+          path: source/
           retention-days: 2
-          if-no-files-found: warn
+          if-no-files-found: error
