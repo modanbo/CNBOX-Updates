@@ -1,0 +1,47 @@
+name: MoE NA data and original CN reference source only
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2421-donors-20261205']
+    paths: ['.github/workflows/moe-na-data-and-cn-old-readonly-once.yml']
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Fetch public NA threshold data and historical CN original
+        run: |
+          mkdir -p source
+          python3 - <<'PY'
+          import hashlib, urllib.request, pathlib, json, zipfile, io
+          out=pathlib.Path('source')
+          specs=[
+            ('NA_current_threshold_page.html','https://tomato.gg/moe/NA',4*1024*1024,None),
+            ('2.4.0.1-105ad6c75b9855c6fd70c247bfa01312.wbp','https://static.ouj.com/wotbox/2.4.0.1-105ad6c75b9855c6fd70c247bfa01312.wbp',2*1024*1024,'3eea4d9432a0e7ed0400583d2108bc4873b6e14531d576023dec2bd948c6bd16')]
+          report=[]
+          for name,u,limit,expected in specs:
+              r=dict(name=name,url=u,expected=expected)
+              try:
+                  req=urllib.request.Request(u,headers={'User-Agent':'NAJXBox-Manager-MoE-Threshold/1.0'})
+                  with urllib.request.urlopen(req,timeout=45) as res:
+                      data=res.read(limit+1); final=res.geturl()
+                  assert len(data)<=limit
+                  digest=hashlib.sha256(data).hexdigest()
+                  r.update(bytes=len(data),sha256=digest,finalUrl=final)
+                  if expected:
+                      assert digest==expected,'historical identity mismatch'
+                      with zipfile.ZipFile(io.BytesIO(data)) as z: assert z.testzip() is None
+                  (out/name).write_bytes(data)
+                  r['status']='RAW_ACQUIRED'
+              except Exception as ex:r.update(status='NOT_VERIFIED',error=repr(ex))
+              report.append(r)
+          (out/'receipt.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MOE2421-threshold-and-old-cn-original
+          path: source/
+          retention-days: 1
