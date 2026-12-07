@@ -1,0 +1,248 @@
+name: CNBOX 2421 04 isolated native owner read-only extraction
+permissions:
+  contents: read
+on:
+  push:
+    branches:
+      - 'probe/aslain-source-2421-20261205'
+    paths:
+      - '.github/workflows/cnbox-box-2421-04-native-owner-readonly.yml'
+  workflow_dispatch:
+jobs:
+  file-conditions:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Read only exact official installer metadata, no install or payload manufacture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'
+          New-Item -ItemType Directory -Force -Path 'work','tool','evidence' | Out-Null
+          $exe='work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_04.exe'
+          Invoke-WebRequest -Uri ('https://filez.aslain.com/'+(Split-Path $exe -Leaf)) -OutFile $exe -TimeoutSec 180
+          $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+          if($sha -ne '09e1c7eb084bddb7cce2587f8baebc994b604d6adea33459ef6deb906a7d82a3' -or (Get-Item $exe).Length -ne 89417228){throw 'EXACT_SOURCE_MISMATCH_STOP'}
+          $sha | Set-Content evidence/INSTALLER_SHA256.txt
+          $sourceCommit='aacca522b84cca0a2b3446b31ecb276112be1f95'
+          git clone --filter=blob:none 'https://github.com/russellbanks/inno.git' 'tool/inno-rust'
+          if($LASTEXITCODE -ne 0){throw 'RUST_SOURCE_CLONE_FAILED'}
+          git -C 'tool/inno-rust' checkout $sourceCommit
+          if($LASTEXITCODE -ne 0){throw 'RUST_SOURCE_PIN_CHECKOUT_FAILED'}
+          $actualCommit=(git -C 'tool/inno-rust' rev-parse HEAD).Trim()
+          if($actualCommit -ne $sourceCommit){throw ('RUST_SOURCE_COMMIT_MISMATCH '+$actualCommit)}
+          Write-Host ('PINNED_INNO_PARSER_COMMIT '+$actualCommit)
+          $libFile='tool/inno-rust/core/src/lib.rs'
+          $orig=[System.IO.File]::ReadAllText($libFile,[System.Text.Encoding]::UTF8)
+          $oldGate='pub const MAX_SUPPORTED_VERSION: InnoVersion = InnoVersion::new(7, 0, u8::MAX, u8::MAX);'
+          $newGate='pub const MAX_SUPPORTED_VERSION: InnoVersion = InnoVersion::new(7, 1, u8::MAX, u8::MAX);'
+          if(-not $orig.Contains($oldGate)){throw 'PINNED_PARSER_GATE_FORMAT_MISMATCH_STOP'}
+          $patched=$orig.Replace($oldGate,$newGate)
+          [System.IO.File]::WriteAllText($libFile,$patched,(New-Object System.Text.UTF8Encoding($false)))
+          $patchSha=(Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash.ToLowerInvariant()
+          ('READ_ONLY_EXPERIMENTAL_SUPPORT_GATE_7.0_TO_7.1.1; UPSTREAM_COMMIT='+$actualCommit+'; PATCHED_LIB_SHA256='+$patchSha) | Set-Content -Encoding UTF8 evidence/INNEX_EXPERIMENTAL_GATE_PROVENANCE.txt
+          Write-Host ('READ_ONLY_INNO_7_1_1_EXPERIMENTAL_VERSION_GATE '+$patchSha)
+          # Temporary READ-ONLY parser stage tracing: pin and validate the exact
+          # source first, then trace which Inno 7.1.1 structure rejects the
+          # new bytes. This instrumentation does not rewrite installer bytes.
+          $traceMarkers=@(
+            @('let encryption_header = if inno_version >= 6.5 {','eprintln!("CNBOX_INNO71_STAGE_ENCRYPTION"); let encryption_header = if inno_version >= 6.5 {'),
+            @('let mut reader = InnoStreamReader::new(&mut reader, inno_version)?;','eprintln!("CNBOX_INNO71_STAGE_STREAM"); let mut reader = InnoStreamReader::new(&mut reader, inno_version)?;'),
+            @('let mut header = Header::read(&mut reader, inno_version)?;','eprintln!("CNBOX_INNO71_STAGE_HEADER_BEGIN"); let mut header = Header::read(&mut reader, inno_version)?; eprintln!("CNBOX_INNO71_STAGE_HEADER_OK");'),
+            @('let languages = (0..header.language_count())','eprintln!("CNBOX_INNO71_STAGE_LANGUAGES"); let languages = (0..header.language_count())'),
+            @('let messages = (0..header.custom_message_count())','eprintln!("CNBOX_INNO71_STAGE_MESSAGES"); let messages = (0..header.custom_message_count())'),
+            @('let permissions = (0..header.permission_count())','eprintln!("CNBOX_INNO71_STAGE_PERMISSIONS"); let permissions = (0..header.permission_count())'),
+            @('let type_entries = (0..header.type_count())','eprintln!("CNBOX_INNO71_STAGE_TYPES"); let type_entries = (0..header.type_count())'),
+            @('let components = (0..header.component_count())','eprintln!("CNBOX_INNO71_STAGE_COMPONENTS"); let components = (0..header.component_count())'),
+            @('let tasks = (0..header.task_count())','eprintln!("CNBOX_INNO71_STAGE_TASKS"); let tasks = (0..header.task_count())'),
+            @('let directories = (0..header.directory_count())','eprintln!("CNBOX_INNO71_STAGE_DIRS"); let directories = (0..header.directory_count())'),
+            @('let is_sig_keys = (0..header.is_sig_keys_count())','eprintln!("CNBOX_INNO71_STAGE_SIG_KEYS"); let is_sig_keys = (0..header.is_sig_keys_count())'),
+            @('let files = (0..header.file_count())','eprintln!("CNBOX_INNO71_STAGE_FILES"); let files = (0..header.file_count())'),
+            @('let icons = (0..header.icon_count())','eprintln!("CNBOX_INNO71_STAGE_ICONS"); let icons = (0..header.icon_count())'),
+            @('let file_locations = (0..header.file_location_entry_count())','eprintln!("CNBOX_INNO71_STAGE_FILE_LOCATIONS"); let file_locations = (0..header.file_location_entry_count())')
+          )
+          $traceLib=[System.IO.File]::ReadAllText($libFile,[System.Text.Encoding]::UTF8)
+          foreach($t in $traceMarkers) {
+            if(-not $traceLib.Contains($t[0])) {throw ('PINNED_PARSER_TRACE_ANCHOR_MISSING '+$t[0])}
+            $traceLib=$traceLib.Replace($t[0],$t[1])
+          }
+          [System.IO.File]::WriteAllText($libFile,$traceLib,(New-Object System.Text.UTF8Encoding($false)))
+          ('VERSION_GATE_PATCH_SHA '+$patchSha+'; TRACE_MARKERS '+$traceMarkers.Count+'; TRACE_LIB_SHA '+(Get-FileHash -Algorithm SHA256 -LiteralPath $libFile).Hash.ToLowerInvariant()) | Set-Content -Encoding UTF8 evidence/INNEX_DIAGNOSTIC_PROVENANCE.txt
+          Write-Host ('INNEX_INNO71_READ_ONLY_STAGE_TRACING '+$traceMarkers.Count)
+          $headerFile='tool/inno-rust/core/src/header/mod.rs'
+          $headerSrc=[System.IO.File]::ReadAllText($headerFile,[System.Text.Encoding]::UTF8)
+          # Official jrsoftware issrc tag diff: Inno 7.0.2 TSetupHeader has
+          # SetupHeaderStrings=39 incl BaseFilename, 7.1.1 has 38 and removes
+          # BaseFilename. The old parser consumes one extra Pascal string,
+          # corrupting all following fields and causing invalid enum bytes.
+          $oldHeaderBase='header.base_filename = reader.read_pascal_string()?;'
+          $newHeaderBase='if version < 7.1 { header.base_filename = reader.read_pascal_string()?; } else { eprintln!("CNBOX_INNO71_OFFICIAL_HEADER_BASEFILENAME_REMOVED_SKIPPED"); }'
+          if(-not $headerSrc.Contains($oldHeaderBase)) {throw 'PINNED_INNO71_OFFICIAL_BASEFILENAME_ANCHOR_MISSING'}
+          $headerSrc=$headerSrc.Replace($oldHeaderBase,$newHeaderBase)
+          ('RUST_INNEX_OFFICIAL_7_1_HEADER_STRUCT_REBASE; verified official source https://github.com/jrsoftware/issrc/blob/is-7_1_1/Projects/Src/Shared.Struct.pas SetupHeaderStrings=38; prior 7.0.2=39; exactly BaseFilename removed; no other header replacement; exact official EXE SHA guarded; parser test-only') | Set-Content -Encoding UTF8 evidence/INNO71_OFFICIAL_HEADER_REBASE_SOURCE.txt
+          Write-Host 'PINNED_INNO71_HEADER_OFFICIAL_STRINGS_39_TO_38_BASE_FILENAME_REMOVED'
+          $headerMarkers=@(
+            @('header.app_name = reader.read_pascal_string()?;','eprintln!("CNBOX_INNO71_HEADER_APPNAME"); header.app_name = reader.read_pascal_string()?;'),
+            @('header.use_previous_app_dir = reader.read_pascal_string()?;','eprintln!("CNBOX_INNO71_HEADER_USE_PREVIOUS"); header.use_previous_app_dir = reader.read_pascal_string()?;'),
+            @('header.entry_counts = EntryCounts::read(&mut reader, version)?;','eprintln!("CNBOX_INNO71_HEADER_ENTRY_COUNTS_BEGIN"); header.entry_counts = EntryCounts::read(&mut reader, version)?; eprintln!("CNBOX_INNO71_HEADER_ENTRY_COUNTS_OK");'),
+            @('WindowsVersionRange::read_from(&mut reader, version)?;','eprintln!("CNBOX_INNO71_HEADER_WINDOWS_RANGE"); WindowsVersionRange::read_from(&mut reader, version)?;'),
+            @('header.wizard = WizardSettings::read_from(&mut reader, version)?;','eprintln!("CNBOX_INNO71_HEADER_WIZARD_BEGIN"); header.wizard = WizardSettings::read_from(&mut reader, version)?; eprintln!("CNBOX_INNO71_HEADER_WIZARD_OK");'),
+            @('header.wizard.image_back_color = reader.read_t::<Color>()?;','eprintln!("CNBOX_INNO71_HEADER_COLOR_BEGIN"); header.wizard.image_back_color = reader.read_t::<Color>()?;'),
+            @('header.wizard.image_opacity = Some(reader.read_u8()?);','eprintln!("CNBOX_INNO71_HEADER_OPACITY"); header.wizard.image_opacity = Some(reader.read_u8()?);'),
+            @('header.extra_disk_space_required = reader.read_u64::<LE>()?;','eprintln!("CNBOX_INNO71_HEADER_EXTRA_SPACE"); header.extra_disk_space_required = reader.read_u64::<LE>()?;'),
+            @('header.uninstall_log_mode = LogMode::try_read_from_io(&mut reader)?;','eprintln!("CNBOX_INNO71_HEADER_UNINSTALL_LOG_MODE"); header.uninstall_log_mode = LogMode::try_read_from_io(&mut reader)?;'),
+            @('header.dir_exists_warning = AutoBool::try_read_from_io(&mut reader)?;','eprintln!("CNBOX_INNO71_HEADER_DIR_EXISTS_WARN"); header.dir_exists_warning = AutoBool::try_read_from_io(&mut reader)?;'),
+            @('header.privileges_required = PrivilegeLevel::try_read_from_io(&mut reader)?;','eprintln!("CNBOX_INNO71_HEADER_PRIVILEGES_REQUIRED"); header.privileges_required = PrivilegeLevel::try_read_from_io(&mut reader)?;'),
+            @('header.compression = Compression::try_read_from_io(&mut reader)?;','eprintln!("CNBOX_INNO71_HEADER_COMPRESSION"); header.compression = Compression::try_read_from_io(&mut reader)?;'),
+            @('header.flags |= Self::read_flags(&mut reader, version)?;','eprintln!("CNBOX_INNO71_HEADER_FLAGS"); header.flags |= Self::read_flags(&mut reader, version)?;'),
+            @('Ok(header)','eprintln!("CNBOX_INNO71_HEADER_COMPLETE"); Ok(header)')
+          )
+          foreach($t in $headerMarkers) {
+            if(-not $headerSrc.Contains($t[0])) {throw ('PINNED_PARSER_HEADER_TRACE_ANCHOR_MISSING '+$t[0])}
+            $headerSrc=$headerSrc.Replace($t[0],$t[1])
+          }
+          [System.IO.File]::WriteAllText($headerFile,$headerSrc,(New-Object System.Text.UTF8Encoding($false)))
+          ('TRACE_HEADER_MARKERS '+$headerMarkers.Count+'; TRACE_HEADER_SHA '+(Get-FileHash -Algorithm SHA256 -LiteralPath $headerFile).Hash.ToLowerInvariant()) | Set-Content -Encoding UTF8 evidence/INNEX_HEADER_DIAGNOSTIC_PROVENANCE.txt
+          Write-Host ('INNEX_INNO71_READ_ONLY_HEADER_TRACING '+$headerMarkers.Count)
+          $innoReadFile='tool/inno-rust/core/src/lib.rs'
+          $readSrc=[System.IO.File]::ReadAllText($innoReadFile,[System.Text.Encoding]::UTF8)
+          $moreMarkers=@(
+            @('let ini_entries = (0..header.ini_entry_count())','eprintln!("CNBOX_INNO71_STAGE_INI"); let ini_entries = (0..header.ini_entry_count())'),
+            @('let registry_entries = (0..header.registry_entry_count())','eprintln!("CNBOX_INNO71_STAGE_REGISTRY"); let registry_entries = (0..header.registry_entry_count())'),
+            @('let delete_entries = (0..header.install_delete_entry_count())','eprintln!("CNBOX_INNO71_STAGE_INSTALL_DELETE"); let delete_entries = (0..header.install_delete_entry_count())'),
+            @('let uninstall_delete_entries = (0..header.uninstall_delete_entry_count())','eprintln!("CNBOX_INNO71_STAGE_UNINSTALL_DELETE"); let uninstall_delete_entries = (0..header.uninstall_delete_entry_count())'),
+            @('let run_entries = (0..header.run_entry_count())','eprintln!("CNBOX_INNO71_STAGE_RUN"); let run_entries = (0..header.run_entry_count())'),
+            @('let uninstall_run_entries = (0..header.uninstall_run_entry_count())','eprintln!("CNBOX_INNO71_STAGE_UNINSTALL_RUN"); let uninstall_run_entries = (0..header.uninstall_run_entry_count())'),
+            @('wizard = Wizard::read(&mut reader, &header, inno_version)?;','eprintln!("CNBOX_INNO71_STAGE_WIZARD_DATA"); wizard = Wizard::read(&mut reader, &header, inno_version)?;'),
+            @('reader.check_end_of_stream::<Primary>()?;','eprintln!("CNBOX_INNO71_STAGE_PRIMARY_END_CHECK"); reader.check_end_of_stream::<Primary>()?; eprintln!("CNBOX_INNO71_STAGE_PRIMARY_END_PASS");'),
+            @('reader = reader.reset()?;','eprintln!("CNBOX_INNO71_STAGE_SECONDARY_RESET"); reader = reader.reset()?;')
+          )
+          foreach($t in $moreMarkers) {
+            if(-not $readSrc.Contains($t[0])) {throw ('PINNED_INNO71_SECOND_STAGE_ANCHOR_MISSING '+$t[0])}
+            $readSrc=$readSrc.Replace($t[0],$t[1])
+          }
+          [System.IO.File]::WriteAllText($innoReadFile,$readSrc,(New-Object System.Text.UTF8Encoding($false)))
+          $streamFile='tool/inno-rust/core/src/read/stream.rs'
+          $streamSrc=[System.IO.File]::ReadAllText($streamFile,[System.Text.Encoding]::UTF8)
+          $oldRead='return Err(InnoError::UnexpectedExtraData(S::HEADER_STREAM));'
+          $newRead='let mut extra = Vec::new(); self.take(1024).read_to_end(&mut extra)?; eprintln!("CNBOX_INNO71_PRIMARY_EXTRA_DIAGNOSTIC_FIRST={:02x} TAIL_READ_BYTES={} TAIL_FIRST128={:02x?}",buf[0],extra.len(), &extra[..extra.len().min(128)]); return Err(InnoError::UnexpectedExtraData(S::HEADER_STREAM));'
+          if(-not $streamSrc.Contains($oldRead)) {throw 'PINNED_INNO71_STREAM_DIAGNOSTIC_ANCHOR_MISSING'}
+          $streamSrc=$streamSrc.Replace($oldRead,$newRead)
+          [System.IO.File]::WriteAllText($streamFile,$streamSrc,(New-Object System.Text.UTF8Encoding($false)))
+          Write-Host ('INNEX_INNO71_READ_ONLY_SECONDARY_STAGES '+$moreMarkers.Count)
+          # Vendor's actual Setup.MainFunc.pas for Inno 7.1.1 writes a
+          # SevenZipDLL Pascal-blob after 6 Wizard image tables when
+          # SetupHeader.SevenZipLibraryName is nonempty. Pinned Rust innex
+          # Wizard::read forgot this newer section. Previous diagnostic
+          # read precisely u32 length followed by MZ 90 PE header at tail.
+          $wizardFile='tool/inno-rust/core/src/wizard.rs'
+          $wizardSrc=[System.IO.File]::ReadAllText($wizardFile,[System.Text.Encoding]::UTF8)
+          $wizardAnchor='        Ok(wizard)'
+          $wizardFix=(@(
+            '        if version >= 6.5 && header.seven_zip_library_name().is_some_and(|n| !n.is_empty()) {',
+            '            let native_sevenzip_dll = reader.read_raw_pascal_string()?;',
+            '            eprintln!("CNBOX_INNO71_OFFICIAL_SEVENZIP_DLL_CONSUMED_BYTES={}", native_sevenzip_dll.len());',
+            '            if native_sevenzip_dll.len() < 2 || &native_sevenzip_dll[..2] != b"MZ" {',
+            '                return Err(io::Error::new(io::ErrorKind::InvalidData, "SevenZipDLL lacks native MZ header"));',
+            '            }',
+            '        }',
+            '        Ok(wizard)'
+          ) -join [Environment]::NewLine)
+          if(-not $wizardSrc.Contains($wizardAnchor)) {throw 'PINNED_INNO71_SEVENZIP_7_1_SOURCE_ANCHOR_MISSING'}
+          $wizardSrc=$wizardSrc.Replace($wizardAnchor,$wizardFix.TrimEnd())
+          [System.IO.File]::WriteAllText($wizardFile,$wizardSrc,(New-Object System.Text.UTF8Encoding($false)))
+          ('7.1.1 official Setup.MainFunc.pas writes SevenZipDLL if SevenZipLibraryName not empty, after Wizard data. Read only, guarded MZ, no byte change to original. Tail had u32 size + MZ.') | Set-Content -Encoding UTF8 evidence/INNEX_OFFICIAL_SEVENZIP_READER_FIX.txt
+          Write-Host 'INNEX_INNO71_READ_ONLY_OFFICIAL_SEVENZIP_CONSUMPTION_REPAIR'
+
+          # Condition::read was consumed and discarded by the pinned reader.
+          # Log decoded conditions only; leave read order and official EXE unchanged.
+          $fileEntry='tool/inno-rust/core/src/entry/file/mod.rs'
+          $fileCode=[System.IO.File]::ReadAllText($fileEntry,[System.Text.Encoding]::UTF8)
+          $old='Condition::read(&mut reader, codepage, version)?;'
+          $new='let condition = Condition::read(&mut reader, codepage, version)?;'
+          $end='        Ok(file)'
+          $instrument='        eprintln!("CNBOX_FILE_CONDITION destination={:?} location={} condition={:?}", file.destination, file.location, condition);'
+          if(([regex]::Matches($fileCode,[regex]::Escape($old))).Count -ne 1 -or ([regex]::Matches($fileCode,[regex]::Escape($end))).Count -ne 1){throw 'FILE_CONDITION_EXACT_ANCHOR_MISMATCH'}
+          $fileCode=$fileCode.Replace($old,$new).Replace($end,($instrument+[Environment]::NewLine+$end))
+          [System.IO.File]::WriteAllText($fileEntry,$fileCode,(New-Object System.Text.UTF8Encoding($false)))
+          ('FILE_CONDITION_LOG_ONLY; SHA256 '+(Get-FileHash -Algorithm SHA256 -LiteralPath $fileEntry).Hash.ToLowerInvariant()) | Set-Content -Encoding UTF8 evidence/FILE_CONDITION_READER_PROVENANCE.txt
+          $runEntry='tool/inno-rust/core/src/entry/run/mod.rs'
+          $runCode=[System.IO.File]::ReadAllText($runEntry,[System.Text.Encoding]::UTF8)
+          $cond='Condition::read(&mut reader, codepage, version)?;'
+          $newCond='let condition = Condition::read(&mut reader, codepage, version)?;'
+          $endRun='        Ok(run_entry)'
+          $logRun='        eprintln!("CNBOX_RUN_CONDITION name={:?} parameters={:?} condition={:?}", run_entry.name, run_entry.parameters, condition);'
+          if(([regex]::Matches($runCode,[regex]::Escape($cond))).Count -ne 1 -or ([regex]::Matches($runCode,[regex]::Escape($endRun))).Count -ne 1){throw 'RUN_CONDITION_ANCHOR_MISMATCH'}
+          $runCode=$runCode.Replace($cond,$newCond).Replace($endRun,($logRun+[Environment]::NewLine+$endRun))
+          [System.IO.File]::WriteAllText($runEntry,$runCode,(New-Object System.Text.UTF8Encoding($false)))
+          $delEntry='tool/inno-rust/core/src/entry/delete/mod.rs'
+          $delCode=[System.IO.File]::ReadAllText($delEntry,[System.Text.Encoding]::UTF8)
+          $endDel='        Ok(delete_entry)'
+          $logDel='        eprintln!("CNBOX_DELETE_CONDITION name={:?} condition={:?}", delete_entry.name, condition);'
+          if(([regex]::Matches($delCode,[regex]::Escape($cond))).Count -ne 1 -or ([regex]::Matches($delCode,[regex]::Escape($endDel))).Count -ne 1){throw 'DELETE_CONDITION_ANCHOR_MISMATCH'}
+          $delCode=$delCode.Replace($cond,$newCond).Replace($endDel,($logDel+[Environment]::NewLine+$endDel))
+          [System.IO.File]::WriteAllText($delEntry,$delCode,(New-Object System.Text.UTF8Encoding($false)))
+          ('RUN_DELETE_LOG_ONLY '+(Get-FileHash -Algorithm SHA256 $runEntry).Hash+' '+(Get-FileHash -Algorithm SHA256 $delEntry).Hash) | Set-Content evidence/RUN_DELETE_READER_PROVENANCE.txt
+          rustup toolchain install '1.93.0' --profile minimal
+          if($LASTEXITCODE -ne 0){throw 'RUST_1_93_INSTALL_FAILED'}
+          Push-Location 'tool/inno-rust'
+          try {cargo +1.93.0 build --release --locked -p innex *> '../../evidence/INNEX_BUILD.log'; if($LASTEXITCODE -ne 0){throw ('INNEX_BUILD_FAILED '+$LASTEXITCODE)}} finally {Pop-Location}
+          $innexExe=(Resolve-Path 'tool/inno-rust/target/release/innex.exe').Path
+          $sourceExe=(Resolve-Path $exe).Path
+          & $innexExe $sourceExe --debug *> work/metadata.log
+          if($LASTEXITCODE -ne 0){Get-Content work/metadata.log -Tail 30;throw 'DEBUG_PARSE_FAILED'}
+          $rows=@(Get-Content work/metadata.log | Where-Object {$_ -match '^CNBOX_FILE_CONDITION destination='})
+          $rows | Set-Content -Encoding UTF8 evidence/FILE_CONDITIONS.txt
+          if($rows.Count -le 0){throw ('CONDITION_RECORD_COUNT_MISMATCH '+$rows.Count)}
+          Write-Host ('FILE_CONDITIONS_READ_ONLY_COUNT '+$rows.Count)
+          $runRows=@(Get-Content work/metadata.log | Where-Object {$_ -match '^CNBOX_RUN_CONDITION name='})
+          $delRows=@(Get-Content work/metadata.log | Where-Object {$_ -match '^CNBOX_DELETE_CONDITION name='})
+          $runRows | Set-Content -Encoding UTF8 evidence/RUN_CONDITIONS.txt
+          $delRows | Set-Content -Encoding UTF8 evidence/DELETE_CONDITIONS.txt
+          if($runRows.Count -le 0){throw ('RUN_RECORD_COUNT_MISMATCH '+$runRows.Count)}
+          if($delRows.Count -le 0){throw 'DELETE_RECORDS_MISSING'}
+          New-Item -ItemType Directory -Force -Path 'out' | Out-Null
+          & $innexExe $sourceExe --extract (Resolve-Path out).Path *> evidence/INNEX_EXTRACT.log
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_EXTRACT_FAILED'}
+          Copy-Item -LiteralPath work/metadata.log -Destination evidence/INNEX_FULL_FILE_COMPONENT_STRUCTURE.txt
+          $root=(Resolve-Path out).Path
+          $all=@(Get-ChildItem out -File -Recurse)
+          if($all.Count -le 0){throw 'NO_PHYSICAL_FILES'}
+          $ledger=@(foreach($f in $all){
+            $rel=$f.FullName.Substring($root.Length+1).Replace('\','/')
+            $h=(Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLowerInvariant()
+            ($rel+[char]9+$f.Length+[char]9+$h)
+          })
+          $ledger | Sort-Object | Set-Content -Encoding UTF8 evidence/FULL_NATIVE_PATH_SHA256.tsv
+          New-Item -ItemType Directory -Force -Path 'owners' | Out-Null
+          $core=@($all | Where-Object {$_.Name -match '(?i)^(com\.modxvm\.xvm.*\.wotmod|net\.openwg\.common.*\.wotmod|battleVehicleMarkersApp\.swf)$'})
+          if($core.Count -lt 3){throw 'BOX_REQUIRED_NATIVE_OWNER_MISSING'}
+          foreach($f in $core){
+            $rel=$f.FullName.Substring($root.Length+1).Replace('\','/')
+            $target=Join-Path owners $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
+            Copy-Item -LiteralPath $f.FullName -Destination $target
+          }
+          $receipt=[ordered]@{installerSHA256=$sha;installerBytes=(Get-Item $exe).Length;physicalFiles=$all.Count;fileConditions=$rows.Count;runConditions=$runRows.Count;deleteConditions=$delRows.Count;coreOwnerFiles=$core.Count;classification='PUBLIC_VENDOR_SOURCE_ONLY_NO_INSTALL_NO_MANUFACTURE'}
+          $receipt | ConvertTo-Json | Set-Content -Encoding UTF8 evidence/RECEIPT.json
+          Write-Host ('PHYSICAL_NATIVE_COUNT '+$all.Count+' CORE_OWNERS '+$core.Count)
+          # Only public vendor XVM config post-process scripts, not other add-ons or private data.
+          $cfg=Join-Path 'out' 'res_mods/configs/xvm/Aslain'
+          if(!(Test-Path $cfg)){throw 'EXPECTED_XVM_CFG_DIR_MISSING'}
+          New-Item -ItemType Directory -Force -Path 'evidence/xvm_postprocess_sources' | Out-Null
+          Get-ChildItem $cfg -File | Where-Object {$_.Extension -in '.bat','.cmd','.patch'} | ForEach-Object {Copy-Item -LiteralPath $_.FullName -Destination 'evidence/xvm_postprocess_sources'}
+          Write-Host ('RUN_DELETE_COUNTS '+$runRows.Count+' / '+$delRows.Count)
+      - name: Upload only public vendor condition metadata
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOX2421-04-NATIVE-FULL-LEDGER-AND-CONDITIONS
+          path: evidence/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Preserve only clean vendor Box required owner originals
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOX2421-04-CLEAN-REQUIRED-NATIVE-OWNERS
+          path: owners/
+          retention-days: 1
+          if-no-files-found: error
