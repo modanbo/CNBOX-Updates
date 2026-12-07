@@ -1,0 +1,78 @@
+name: CNBOX 2421 04 isolated implicit source verification
+on:
+  push:
+    branches: ['probe/aslain-source-2421-20261205']
+    paths: ['.github/workflows/cnbox-box-2421-04-implicit-readonly.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Acquire fresh native Configuration and only four required implicit vendor ZIPs
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import pathlib, urllib.request, urllib.parse, hashlib, zipfile, io, json, datetime, xml.etree.ElementTree as ET
+          out=pathlib.Path('source'); out.mkdir()
+          cfg='https://repo.aslain.com/wot_modmanager/2.4.2.1/Configuration'
+          names={
+              'Implicit_cond01_not_xvm_otm_and_modpack_iconset_and_xvm_95127d31.zip',
+              'Implicit_cond02_xvm_modpack_8d328518.zip',
+              'Implicit_xvm_3624fb1a.zip',
+              'Implicit_xvm_shared_c35655e9.zip'
+          }
+          receipt={'classification':'PUBLIC_VENDOR_READ_ONLY_NO_INSTALL_NO_MANUFACTURE','timeUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'sources':[]}
+          def fetch(url,limit):
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 CNBOX-Source-Intake','Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=60) as r:
+                  b=r.read(limit+1)
+                  if r.status!=200 or not b or len(b)>limit: raise ValueError('HTTP_OR_SIZE_GATE')
+                  if urllib.parse.urlsplit(r.geturl()).hostname!='repo.aslain.com': raise ValueError('UNEXPECTED_FINAL_HOST')
+                  return b,r.geturl()
+          def record(name,url,b,final,**extra):
+              rec={'name':name,'url':url,'finalUrl':final,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),**extra}
+              receipt['sources'].append(rec);print(json.dumps(rec),flush=True)
+          def fail(name,url,e):
+              rec={'name':name,'url':url,'status':'NOT_VERIFIED','error':str(e)}
+              receipt['sources'].append(rec);print(json.dumps(rec),flush=True)
+          ok=False
+          try:
+              b,final=fetch(cfg,8000000);(out/'Configuration').write_bytes(b)
+              root=ET.fromstring(b);v=root.attrib.get('ContentVersion','')
+              record('Configuration',cfg,b,final,contentVersion=v)
+              if not v.startswith('v2.4.2.1 #04 ('):raise ValueError('CURRENT_NATIVE_VERSION_CHANGED_STOP')
+              refs={}
+              for p in root.iter('Package'):
+                  ref=p.attrib.get('File','')
+                  name=ref.rsplit('/',1)[-1]
+                  if name in names:
+                      if ref!='../Files/System/'+name:raise ValueError('UNEXPECTED_SOURCE_REFERENCE')
+                      refs[name]=urllib.parse.urljoin(cfg,ref)
+              if set(refs)!=names:raise ValueError('EXACT_REQUIRED_REFERENCE_SET_CHANGED_STOP')
+              success=0
+              for name,url in sorted(refs.items()):
+                  try:
+                      data,final=fetch(url,50000000)
+                      q=zipfile.ZipFile(io.BytesIO(data));bad=q.testzip()
+                      if bad is not None:raise ValueError('CRC_FAIL '+bad)
+                      if len(q.namelist())!=len(set(q.namelist())):raise ValueError('DUPLICATE_MEMBER')
+                      (out/name).write_bytes(data)
+                      record(name,url,data,final,crcMembers=len(q.infolist()),crc='PASS');success+=1
+                  except Exception as e:fail(name,url,e)
+              ok=success==4
+          except Exception as e:fail('Configuration_or_reference_gate',cfg,e)
+          receipt['status']='RAW_SOURCE_ACQUIRED_NOT_DRIVE_ARCHIVED' if ok else 'SOURCE_PARTIAL'
+          (out/'receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          if not ok:raise SystemExit(2)
+          PY
+      - name: Preserve original public source bytes and receipt for Drive transfer
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: BOX2421-04-FOUR-IMPLICIT-RAW-AND-CONFIGURATION
+          path: source/
+          retention-days: 2
+          if-no-files-found: error
