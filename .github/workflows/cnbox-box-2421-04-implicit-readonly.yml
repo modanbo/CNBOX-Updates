@@ -1,4 +1,4 @@
-# Source verification retry 2026-12-08T06:46Z; no workflow semantic changes
+# Source verification retry 2026-12-08T07:35Z; no workflow semantic changes
 name: CNBOX 2421 04 isolated implicit source verification
 on:
   push:
