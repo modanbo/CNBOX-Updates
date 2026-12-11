@@ -1,4 +1,4 @@
-name: CNBOX 2421 05 isolated native owner read-only extraction
+name: CNBOX 2421 06 isolated native owner read-only extraction
 permissions:
   contents: read
 on:
@@ -18,25 +18,25 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'
           New-Item -ItemType Directory -Force -Path 'work','tool','evidence' | Out-Null
-          $exe='work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_05.exe'
+          $exe='work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_06.exe'
           Invoke-WebRequest -Uri ('https://filez.aslain.com/'+(Split-Path $exe -Leaf)) -OutFile $exe -TimeoutSec 180
           $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
-          if($sha -ne '8a15477f88a29bd449bd2f409668b32504ec34c0a7e4a6458778902bc8dd0fae'){throw 'EXACT_SOURCE_MISMATCH_STOP'}
+          if($sha -ne '4d81c6710dce5e96f9443bfb11a27c543efbc7f56377cfcd051640400561cb7a'){throw 'EXACT_SOURCE_MISMATCH_STOP'}
           $sha | Set-Content evidence/INSTALLER_SHA256.txt
       - name: Preserve exact official Classic EXE before any parsing
         uses: actions/upload-artifact@v4
         with:
-          name: BOX2421-05-OFFICIAL-CLASSIC-EXE
-          path: work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_05.exe
+          name: BOX2421-06-OFFICIAL-CLASSIC-EXE
+          path: work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_06.exe
           retention-days: 2
           if-no-files-found: error
       - name: Reuse pinned read-only native condition parser
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'
-          $exe='work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_05.exe'
+          $exe='work/Aslains_WoT_Modpack_Installer_v.2.4.2.1_06.exe'
           $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
-          if($sha -ne '8a15477f88a29bd449bd2f409668b32504ec34c0a7e4a6458778902bc8dd0fae'){throw 'EXACT_SOURCE_MISMATCH_STOP'}
+          if($sha -ne '4d81c6710dce5e96f9443bfb11a27c543efbc7f56377cfcd051640400561cb7a'){throw 'EXACT_SOURCE_MISMATCH_STOP'}
           $sourceCommit='aacca522b84cca0a2b3446b31ecb276112be1f95'
           git clone --filter=blob:none 'https://github.com/russellbanks/inno.git' 'tool/inno-rust'
           if($LASTEXITCODE -ne 0){throw 'RUST_SOURCE_CLONE_FAILED'}
@@ -249,14 +249,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: BOX2421-05-NATIVE-FULL-LEDGER-AND-CONDITIONS
+          name: BOX2421-06-NATIVE-FULL-LEDGER-AND-CONDITIONS
           path: evidence/
           retention-days: 1
           if-no-files-found: error
       - name: Preserve only clean vendor Box required owner originals
         uses: actions/upload-artifact@v4
         with:
-          name: BOX2421-05-CLEAN-REQUIRED-NATIVE-OWNERS
+          name: BOX2421-06-CLEAN-REQUIRED-NATIVE-OWNERS
           path: owners/
           retention-days: 1
           if-no-files-found: error
