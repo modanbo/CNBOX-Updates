@@ -1,5 +1,5 @@
-# Native #05 first signal 2026-12-08; same exact implicit reference gate; Classic still independently #04
-name: CNBOX 2421 05 isolated implicit source verification
+# Native #06 independently observed and archived 2026-12-11; same exact implicit reference gate; Classic #06 acquisition separate
+name: CNBOX 2421 06 isolated implicit source verification
 on:
   push:
     branches: ['probe/aslain-source-2421-20261205']
@@ -44,7 +44,7 @@ jobs:
               b,final=fetch(cfg,8000000);(out/'Configuration').write_bytes(b)
               root=ET.fromstring(b);v=root.attrib.get('ContentVersion','')
               record('Configuration',cfg,b,final,contentVersion=v)
-              if not v.startswith('v2.4.2.1 #05 ('):raise ValueError('CURRENT_NATIVE_VERSION_CHANGED_STOP')
+              if not v.startswith('v2.4.2.1 #06 ('):raise ValueError('CURRENT_NATIVE_VERSION_CHANGED_STOP')
               refs={}
               for p in root.iter('Package'):
                   ref=p.attrib.get('File','')
@@ -73,7 +73,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: BOX2421-05-FOUR-IMPLICIT-RAW-AND-CONFIGURATION
+          name: BOX2421-06-FOUR-IMPLICIT-RAW-AND-CONFIGURATION
           path: source/
           retention-days: 2
           if-no-files-found: error
