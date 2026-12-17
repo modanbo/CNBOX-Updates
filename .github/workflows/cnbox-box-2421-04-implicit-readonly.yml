@@ -1,5 +1,5 @@
-# Native #06 independently observed and archived 2026-12-11; same exact implicit reference gate; Classic #06 acquisition separate
-name: CNBOX 2421 06 isolated implicit source verification
+# Native 2.4.2.2 #01 independently observed 2026-12-17; exact four required vendor refs; Classic acquisition separate
+name: CNBOX 2422 01 isolated implicit source verification
 on:
   push:
     branches: ['probe/aslain-source-2421-20261205']
@@ -18,11 +18,11 @@ jobs:
           python3 - <<'PY'
           import pathlib, urllib.request, urllib.parse, hashlib, zipfile, io, json, datetime, xml.etree.ElementTree as ET
           out=pathlib.Path('source'); out.mkdir()
-          cfg='https://repo.aslain.com/wot_modmanager/2.4.2.1/Configuration'
+          cfg='https://repo.aslain.com/wot_modmanager/2.4.2.2/Configuration'
           names={
-              'Implicit_cond01_not_xvm_otm_and_modpack_iconset_and_xvm_95127d31.zip',
+              'Implicit_cond01_not_xvm_otm_and_modpack_iconset_and_xvm_ee289a3b.zip',
               'Implicit_cond02_xvm_modpack_8d328518.zip',
-              'Implicit_xvm_3624fb1a.zip',
+              'Implicit_xvm_e2742fca.zip',
               'Implicit_xvm_shared_c35655e9.zip'
           }
           receipt={'classification':'PUBLIC_VENDOR_READ_ONLY_NO_INSTALL_NO_MANUFACTURE','timeUTC':datetime.datetime.now(datetime.timezone.utc).isoformat(),'sources':[]}
@@ -44,7 +44,7 @@ jobs:
               b,final=fetch(cfg,8000000);(out/'Configuration').write_bytes(b)
               root=ET.fromstring(b);v=root.attrib.get('ContentVersion','')
               record('Configuration',cfg,b,final,contentVersion=v)
-              if not v.startswith('v2.4.2.1 #06 ('):raise ValueError('CURRENT_NATIVE_VERSION_CHANGED_STOP')
+              if not v.startswith('v2.4.2.2 #01 ('):raise ValueError('CURRENT_NATIVE_VERSION_CHANGED_STOP')
               refs={}
               for p in root.iter('Package'):
                   ref=p.attrib.get('File','')
@@ -73,7 +73,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: BOX2421-06-FOUR-IMPLICIT-RAW-AND-CONFIGURATION
+          name: BOX2422-01-FOUR-IMPLICIT-RAW-AND-CONFIGURATION
           path: source/
           retention-days: 2
           if-no-files-found: error
