@@ -1,0 +1,86 @@
+name: MoE 2422 vendor source intake only
+permissions:
+  contents: read
+on:
+  push:
+    branches: ['probe/moe-2422-donors-20261219']
+    paths: ['.github/workflows/moe-2422-vendor-source-once.yml']
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Acquire pinned Aslain references and CN original
+        shell: bash
+        run: |
+          mkdir -p source
+          python3 - <<'PY'
+          import urllib.request, urllib.error, hashlib, pathlib, json, zipfile, io, xml.etree.ElementTree as ET
+          from urllib.parse import urljoin,urlparse
+          from html.parser import HTMLParser
+          out=pathlib.Path('source')
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          def get(u,limit=16*1024*1024):
+              with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'NAJXBox-MoE-readonly-audit/1.0','Cache-Control':'no-cache'}),timeout=30) as r:
+                  b=r.read(limit+1)
+                  assert len(b)<=limit
+                  return b,r.geturl()
+          def inventory(b):
+              with zipfile.ZipFile(io.BytesIO(b)) as z:
+                  assert z.testzip() is None
+                  return [dict(path=i.filename,bytes=i.file_size,method=i.compress_type,sha256=sha(z.read(i))) for i in z.infolist()]
+          cfg='https://repo.aslain.com/wot_modmanager/2.4.2.2/Configuration'
+          pinned='c29a21274345630d66a459040bc5d953e4f9000c1b8b32ec1d00c917c7dd880a'
+          refs=[('MarksOnGun_Gun_Marks_Calculator','../Files/MarksOnGun/MarksOnGun_Gun_Marks_Calculator_4b768dea.zip'),('MarksOnGun_Expected_Vehicle_Values','../Files/MarksOnGun/MarksOnGun_Expected_Vehicle_Values_5d7c0e4e.zip')]
+          receipt={'classification':'SOURCE_ONLY_NOT_CANDIDATE','config':{},'donors':[],'cn':{},'thresholds':{}}
+          try:
+              b,u=get(cfg);(out/'Configuration').write_bytes(b);root=ET.fromstring(b)
+              receipt['config']=dict(url=u,sha256=sha(b),version=root.get('ContentVersion'),pinnedMatch=sha(b)==pinned)
+              for mid,rel in refs:
+                  matches=[x for x in root.iter('Mod') if x.get('Id')==mid]
+                  assert len(matches)==1
+                  assert rel in [matches[0].get('File')]+[p.get('File') for p in matches[0].iter('Package')]
+          except Exception as e:receipt['config']['error']=repr(e)
+          # Both exact references are separately grounded in the archived 2.4.2.2 #01 Configuration.
+          for mid,rel in refs:
+              rec=dict(id=mid,url=urljoin(cfg,rel))
+              try:
+                  b,u=get(rec['url']);rec.update(finalUrl=u,sha256=sha(b),bytes=len(b),members=inventory(b))
+                  (out/rel.rsplit('/',1)[-1]).write_bytes(b)
+                  with zipfile.ZipFile(io.BytesIO(b)) as z:
+                      rec['inner']=[]
+                      for i in z.infolist():
+                          if not i.is_dir() and i.filename.lower().endswith('.wotmod'):
+                              raw=z.read(i);rec['inner'].append(dict(path=i.filename,sha256=sha(raw),bytes=len(raw),members=inventory(raw)))
+                  rec['status']='RAW_SOURCE_VERIFIED'
+              except Exception as e:rec.update(status='NOT_VERIFIED',error=repr(e))
+              receipt['donors'].append(rec)
+          class Links(HTMLParser):
+              def __init__(self):super().__init__();self.links=[]
+              def handle_starttag(self,tag,attrs):
+                  a=dict(attrs)
+                  if tag=='a' and 'btn-download' in a.get('class','').split():self.links.append(a.get('href',''))
+          try:
+              cat='https://wotbox.ouj.com/pluginDetail2021.php?pId=313&vId=169'
+              b,u=get(cat);(out/'CN_catalog.html').write_bytes(b)
+              p=Links();p.feed(b.decode('utf-8',errors='replace'));assert len(p.links)==1
+              link=urljoin(u,p.links[0]);assert urlparse(link).scheme in ('http','https') and urlparse(link).hostname=='wotbox.ouj.com'
+              receipt['cn']['catalog']=dict(url=u,sha256=sha(b),bytes=len(b),entry=link)
+              raw,u=get(link);(out/'CN_download_response.raw').write_bytes(raw)
+              receipt['cn'].update(url=u,sha256=sha(raw),bytes=len(raw),members=inventory(raw),status='ZIP_RESPONSE_VERIFY_OWNER')
+          except Exception as e:receipt['cn'].update(status='NOT_VERIFIED',error=repr(e))
+          try:
+              b,u=get('https://tomato.gg/moe/NA');(out/'NA_threshold_page.html').write_bytes(b)
+              receipt['thresholds']=dict(url=u,sha256=sha(b),bytes=len(b),status='SOURCE_ONLY')
+          except Exception as e:receipt['thresholds']=dict(status='NOT_VERIFIED',error=repr(e))
+          (out/'receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
+          print(json.dumps({**receipt,'donors':[{k:v for k,v in d.items() if k not in ('inner','members')} for d in receipt['donors']]},indent=2)[:18000])
+          PY
+      - name: Archive vendor originals
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MOE2422-01-vendor-original-source
+          path: source/
+          retention-days: 1
+          if-no-files-found: error
