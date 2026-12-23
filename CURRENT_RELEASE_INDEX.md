@@ -1,15 +1,15 @@
 # NAJXBox Current Public Release Index
 
-Updated: 2026-10-22 / owner single-CURRENT GitHub storage, Drive-only previous/TEST; all four exact formal releases unchanged; Aslain #07 remains external upstream metadata.
+Updated 2026-12-23. Manager Creator 2.1.7 only. Box, MoE and Language unchanged.
 
 ## Current install authorities
 
 **External Aslain upstream:** `latestAslainVersion` in the live `channel.json` is **`2.4.1.0 #07`**, independently verified from official original installer SHA `2ea37fe040b7b547959774feeb1f67bf3d8df6a8271dda3bc76f9224ee4c6c75`. Native Choice36 #07 compatibility is an **independent, private TEST_ONLY workstream** ([Issue #20](https://github.com/modanbo/NA-BOX/issues/20)); its candidate is **NOT published** to this Public channel and is **not** a new BOX formal version. Game Runtime and actual Creator physical Apply/Rollback remain NOT_TESTED. The product download versions and SHA entries below are unchanged.
 
-**Storage boundary (OWNER 2026-10-22 supersedes 2026-10-20):** GitHub **one CURRENT_LOCKED only** per Box, MoE, Language, Manager+Creator; no previous release ZIP/EXE and no test candidate stored as a second GitHub online version. Full prior release and test originals with SHA/rollback live in Google Drive. See private Master §9A and [Issue #19](https://github.com/modanbo/NA-BOX/issues/19).
+**Manager storage** The current GitHub distribution contains one Creator version with three byte-identical filenames. Older binaries are archived in Drive. Preserve all required build, audit and recovery tools.
 
-- Manager Public: 2.1.6 / 26bf0e7a0365095245a71752d22dd1139f681b9455e68bc40b72027ec5adcce8
-- Manager Creator: 2.1.6 / 4df6364253fcd1f1873c8acc8ac4c7ea47e45a0c51a52735a06ace3f2426a64a
+- Public Manager discontinued. No Public EXE or update URL.
+- [Manager Creator 2.1.7](manager/NAJXBox_Manager_Creator_v2.1.7.exe) / SHA256 `4d0bdf6df314ca176b94071bdd14a3f89a6307c7b17ebfa205a3cf4630624663`
 - Box formal/display **current published release: 1.2.1** / WoT 2.4.1.0 / XVM 13.1.0.0098; **exact original owner-approved BOX-only T03 bytes, no repackage**, 533 files, SHA256 `ce38abf70ca43b443810a375d067367622b5cac96263511cef63c0b9186be36f`; GitHub Public `payloads/2.4.1.0/unified/CNBOX_PAYLOAD_1.2.1.zip`, functional manifest `manifests/2.4.1.0/CNBOX_FUNCTIONAL_R34_R2F9_R6_1.2.1.json` SHA256 `ea9ac327d7c27e0fd1ab43cfd2ec08bc6fb79038f81c7c337504954745fec94b`. Google Drive FINAL (access-controlled) https://drive.google.com/file/d/1sEPP-51tvNUPBWJ6KtpTAewwNCtB8WUM/view. **Normal standalone BOX does not depend on Aslain installation**; #05 is source provenance only. Owner explicitly waived new T03 Runtime as an admission condition; actual new Runtime remains **NOT_TESTED**, not PASS.
 - Box **historical 1.2.0 ROLLBACK / WoT 2.4.1.0 (DRIVE ONLY)**: exact ZIP SHA `70c756fe280c76dbac2655d5bb1428d635f0e004f52d480dc5acf8fbb9ee1fe9`; original [Drive ZIP](https://drive.google.com/file/d/1g6T6pSm97lmF7-L7VIcHAgV1X03rKvWd/view). Old Public `CNBOX_PAYLOAD_R6.zip` removed from current release tree; historical functional manifest retained only for forensic reference.
 - Box **1.1.0 (WoT 2.4.0.2 HISTORY / DRIVE ONLY)**: exact 534-file SHA256 b40c9b17b8ac42806b857bb92120e2ebc36148498ff28a6c046d72890d7406f2, [Drive original](https://drive.google.com/file/d/1hVtQ1Bw-lop9yAxo-yh2UFRT5GtYca0l/view). Owner storage policy removed the third Box GitHub ZIP and both WoT2402 Box live-channel rows after independent Drive SHA and Git blob verification. Historic client has no longer a current GitHub Box install route.
@@ -21,7 +21,7 @@ Updated: 2026-10-22 / owner single-CURRENT GitHub storage, Drive-only previous/T
 - Box 1.2.1 original engineering source: T03 Aslain #05 (provenance only; not an install prerequisite); 1.2.0 rollback was sourced at #03; previous Box 1.1.0 original manufacturing provenance #01, compatibility #06
 - XVM: 13.1.0.0098 for current Box 1.2.1; old 13.1.0.0093 is WoT2402 legacy only
 
-Manager/Creator 2.1.6 exact dual Public+Creator binaries are owner-authorized FINAL_LOCK from fully integrated PR #18: R4 NA threshold blue updater + Creator Box/MoE stale transaction auto-clean/safe rollback + green current/latest update labels + R6 Aslain and Language backup notice. Owner accepted the previously unverified selected real WoT clean-client GUI without repeating it; this is NOT a recorded real-runtime PASS. VirusTotal, API keys and Defender not required for privately used Manager. Prior 2.1.5 exact binaries are Drive-only rollback/HISTORY and retain their recorded historical security disposition.
+[Manager Creator 2.1.7 manifest](manager/NAJXBox_Manager_Creator_2.1.7_RELEASE_MANIFEST.json). Windows self-tests, live NA thresholds and live XVM checks passed. Real-client rollback untested. Previous 2.1.6 archived. Gitee excludes Creator.
 
 **Current BOX 1.2.1 published and downloadable:** original approved T03 SHA256 `ce38abf70ca43b443810a375d067367622b5cac96263511cef63c0b9186be36f`, 533 members, exact 530/533 member SHA identical to earlier 1.2.0, only one XVM WOTMOD and two Loading XCs changed. New `channel.json` has 1.2.1 standalone (Aslain ANY) and Creator compatibility provenance rows and complete 533-file hashes. GitHub binary publishing Run [39449616658](https://github.com/modanbo/CNBOX-Updates/actions/runs/39449616658) SUCCESS; public blob SHA1 `d8895dee71eb7a357107751cd5b8bc95b2426405` matches exact original T03 Git object; Drive new FINAL exact SHA, former BOX1.2.0 original Drive copy preserved as rollback, old GitHub binary removed. No new T03 game Runtime claimed. Gitee backup separate deferred.
 

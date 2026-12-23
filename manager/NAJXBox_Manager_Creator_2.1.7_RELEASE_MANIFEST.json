@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "product": "NAJXBox Manager",
+  "flavor": "Creator",
+  "version": "2.1.7",
+  "status": "FINAL_LOCK",
+  "date": "2026-12-23",
+  "publicManagerStatus": "DISCONTINUED",
+  "creator": {
+    "url": "https://raw.githubusercontent.com/modanbo/CNBOX-Updates/main/manager/NAJXBox_Manager_Creator.exe",
+    "sha256": "4d0bdf6df314ca176b94071bdd14a3f89a6307c7b17ebfa205a3cf4630624663",
+    "bytes": 586240,
+    "paths": [
+      "manager/NAJXBox_Manager_Creator.exe",
+      "manager/CNBOX_Manager_Creator.exe",
+      "manager/NAJXBox_Manager_Creator_v2.1.7.exe"
+    ]
+  },
+  "checks": [
+    "Windows .NET Framework 4.8 assembly/file 2.1.7.0",
+    "Creator self-tests and UI snapshots",
+    "Live NA thresholds in temporary sandbox",
+    "Live XVM checks and simulated future build with unavailable download page",
+    "Creator-only update selection"
+  ],
+  "real_client": "NOT_TESTED",
+  "physical_rollback": "NOT_TESTED",
+  "rollback": "2.1.6 Creator / archived",
+  "scope": "Existing Box, MoE, Language, Aslain payloads and install rules unchanged."
+}

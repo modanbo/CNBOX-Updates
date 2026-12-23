@@ -14,13 +14,11 @@ Machine update authority: `channel.json`.
 
 ## Current release set (formal versions unchanged by Aslain-only updates)
 
-- Manager Public: **2.1.6 FINAL_LOCK**
-  - `manager/NAJXBox_Manager.exe`
-  - legacy alias: `manager/CNBOX_Manager.exe`
-  - SHA256: `26bf0e7a0365095245a71752d22dd1139f681b9455e68bc40b72027ec5adcce8`
-- Manager Creator (GitHub engineering distribution only): **2.1.6 FINAL_LOCK**
-  - SHA256: `4df6364253fcd1f1873c8acc8ac4c7ea47e45a0c51a52735a06ace3f2426a64a`
-  - Formal manifest: `manager/NAJXBox_Manager_2.1.6_RELEASE_MANIFEST.json`; 2.1.5 previous-version binaries are **Google Drive HISTORY/ROLLBACK only** (original bundle ID `1javYKKLXdio5-mZcugVTsBSXb50mmmv3`); they are not an additional GitHub release.
+- **Manager Creator 2.1.7 FINAL_LOCK** · [Download Creator](manager/NAJXBox_Manager_Creator_v2.1.7.exe) · [Release manifest](manager/NAJXBox_Manager_Creator_2.1.7_RELEASE_MANIFEST.json)
+  - SHA256 `4d0bdf6df314ca176b94071bdd14a3f89a6307c7b17ebfa205a3cf4630624663` (586240 bytes).
+  - Public Manager is discontinued. Use Creator for new installations. Existing Creator installations can check for updates. Old Public builds do not switch automatically.
+  - Creator is distributed from GitHub only for online updates. The Gitee mirror excludes Creator. The 2.1.6 release is archived for rollback.
+
 - Box (current WoT 2.4.1.0): **1.2.1 FINAL_LOCK** — exact owner-authorized T03 
   - Public **standalone** install does **not** require Aslain; #05 is manufacturing provenance only; XVM `13.1.0.0098`
   - immutable original ZIP: `payloads/2.4.1.0/unified/CNBOX_PAYLOAD_1.2.1.zip`
@@ -51,7 +49,7 @@ Environment boundaries (module-specific; not one universal WoT version):
 
 **Historical record, not current retention permission.** The following 2026-10-22 cleanup took place under its then-current rule; the current 2026-10-24/25 owner policy above permits at most two formal locked versions while preserving all tools. On 2026-10-22 the rule applied to **Box, MoE, Language, Manager+Creator** as GitHub **CURRENT_LOCKED=1, PREVIOUS_LOCKED=0, ACTIVE_TEST=0 per module**; its 2026-10-20 `2LOCK+1TEST` predecessor was superseded. Manager Public/Creator 2.1.6 builds and necessary stable aliases belong to a single formal version identity, not competing releases. **All previous locks, test candidates, original binary archives, success/failure/retry history, runtime and rollback evidence live on Google Drive**.
 
-GitHub `channel.json` is authority **only for currently installable content**. Its live versions are Box **1.2.1**, Manager+Creator **2.1.6**, MoE **1.3.1**, Language **1.1.3**. Previous client releases **may not auto-install from this live channel**; use the exact original files and SHA256 recorded in Google Drive history for restoration. Current frozen ZIP/EXE bytes were not changed as part of storage cleanup. All archived files remain traceable in [storage Issue #19](https://github.com/modanbo/NA-BOX/issues/19) and private Master §9A.
+GitHub `channel.json` is authority **only for currently installable content**. Its live versions are Box **1.2.1**, Manager Creator **2.1.7**, MoE **1.3.1**, Language **1.1.3**. Previous client releases **may not auto-install from this live channel**; use the exact original files and SHA256 recorded in Google Drive history for restoration. Current frozen ZIP/EXE bytes were not changed as part of storage cleanup. All archived files remain traceable in [storage Issue #19](https://github.com/modanbo/NA-BOX/issues/19) and private Master §9A.
 
 Source, provenance/manifest histories and meaningful engineering proof can remain as non-installable text references on GitHub; they do not create another live release. Removing Git paths reduces the working tree, **not necessarily historic Git objects, LFS or Actions quota**. Cleanup requires original Drive SHA/ZIP CRC + Git blob verification, live consumer URL audit, two independent reviews and reverse readback.
 
@@ -59,7 +57,7 @@ Source, provenance/manifest histories and meaningful engineering proof can remai
 
 Gitee `modanbo/cnbox-updates-cn` is a **Public-only exact mirror** rebuilt from the current GitHub channel. Creator/private/history/test/evidence content is forbidden there.
 
-GitHub Public Manager/Creator **2.1.6** is the established current release. The last independently verified Gitee Public-only snapshot may still carry **Manager 2.1.5** and older Box/MoE bytes; it is a **deferred, nonblocking backup mirror**, not current GitHub release authority. Gitee synchronization for the current WoT241 release set is not proved; closing Box 1.2.1, MoE 1.3.1, and Language 1.1.3 on GitHub/Drive does **not** prove any newer Gitee synchronization. Keep Gitee status DEFERRED until its independent exact Public-only allowlist and hash readback passes. Never push Creator or test artifacts to Gitee.
+Manager Creator 2.1.7 is available on GitHub. Public Manager is retired and must be omitted from a refreshed Gitee mirror. The last independently verified Gitee Public-only snapshot may still carry **Manager 2.1.5** and older Box/MoE bytes; it is a **deferred, nonblocking backup mirror**, not current GitHub release authority. Gitee synchronization for the current WoT241 release set is not proved; closing Box 1.2.1, MoE 1.3.1, and Language 1.1.3 on GitHub/Drive does **not** prove any newer Gitee synchronization. Keep Gitee status DEFERRED until its independent exact Public-only allowlist and hash readback passes. Never push Creator or test artifacts to Gitee.
 
 For release identity, always use `channel.json` and `CURRENT_RELEASE_INDEX.md`.
 
@@ -67,4 +65,4 @@ For release identity, always use `channel.json` and `CURRENT_RELEASE_INDEX.md`.
 
 The complete prior `aslain_catalogs` tree (45 exact original Git files / 28,124,611 original bytes, including WoT 2.4.0.2 histories and current-generation comparison/audit artifacts) was archived as an immutable, manifest-verified Google Drive [HISTORY/REFERENCE package](https://drive.google.com/file/d/1bmJQUJbG0s4ZoWG7x9nBQBp4OC3KuWos/view), SHA256 `65c3f3c4a78f8579c2e9057a7215ea3e744729624ea5f6bbcb054692ead75985`. Its inner source ZIP contains the exact original 45 files plus per-path SHA256, Git blob SHA1, size, and source commit metadata; every member was independently read back and verified.
 
-The current GitHub `aslain_catalogs` native catalog retains #07 and older comparison entries; its lightweight `index.json.latestReviewedUpstream` now points to the independently reviewed #09 original and complete Drive evidence. This does **not** assert that #09 native original was added to the GitHub catalog; source/raw installer and reviews are preserved on Drive. Archived paths are **not** live download endpoints. The 2026-10-26 private GitHub sole Master and Drive original same-ID Master sync is **PASS**, not historical `DOC_SYNC_PENDING`. Module `CURRENT_RELEASE` ZIP/EXE bytes, formal manifests, `channel.json` and Manager stable URLs remain unchanged. See private engineering Master §6B/§9A and Issue #19.
+The current GitHub `aslain_catalogs` native catalog retains #07 and older comparison entries; its lightweight `index.json.latestReviewedUpstream` now points to the independently reviewed #09 original and complete Drive evidence. This does **not** assert that #09 native original was added to the GitHub catalog; source/raw installer and reviews are preserved on Drive. Archived paths are **not** live download endpoints. The 2026-10-26 private GitHub sole Master and Drive original same-ID Master sync is **PASS**, not historical `DOC_SYNC_PENDING`. That catalog-only update did not change the then-current releases. See private engineering Master §6B/§9A and Issue #19.

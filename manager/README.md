@@ -1,34 +1,18 @@
-# NAJXBox Manager — Public Files
+# NAJXBox Manager Creator 2.1.7
 
-Current machine authority: `../channel.json`.
+[Download Creator](NAJXBox_Manager_Creator_v2.1.7.exe) · [Release manifest](NAJXBox_Manager_Creator_2.1.7_RELEASE_MANIFEST.json) · [Update channel](../channel.json)
 
-## Current version / exact user-approved release
+Released 2026-12-23. Public Manager has been retired. Existing Public installations require a manual switch to Creator. Existing Creator installations use **检查更新**.
 
-**2.1.6 FINAL_LOCK — Public + Creator**
+- The XVM cell checks the installed WoT version against official release and build pages. A build-only result is marked 新构建. The check never downloads an XVM package.
+- Aslain checks are retained. Active Box, MoE and Language tests are shown separately from formal availability.
+- Language tests can start from a clean original client without a manual language backup. Keep the automatic recovery data until rollback completes.
+- NA MoE threshold updates recognize the revised upstream page format.
 
-- Approved full source: `modanbo/NA-BOX` PR #18, based on 2026-10-14 PR #11 R4 + Creator stale-test auto-clean/rollback-safety + green UI, with accepted R6 Aslain and Language prompt.
-- Windows Public and Creator build, SelfTest, UI screenshot, temporary data/live NA-source gate: `39351711914` **PASS**.
-- Public SHA256: `26bf0e7a0365095245a71752d22dd1139f681b9455e68bc40b72027ec5adcce8` (559616 bytes).
-- Creator SHA256: `4df6364253fcd1f1873c8acc8ac4c7ea47e45a0c51a52735a06ace3f2426a64a` (565760 bytes).
-- Owner directly accepted formal 2.1.6 lock despite additional user-selected-game GUI recheck NOT_PERFORMED; never write that as real-client Runtime PASS.
-- Owner also waived extra Language real backup/restore, R4 real rollback and independent Tomato source review (not PASS/rights proof); VirusTotal/API key and Defender are NOT_REQUIRED for own-use program.
+All three Creator paths carry the same 586240 bytes. SHA256 `4d0bdf6df314ca176b94071bdd14a3f89a6307c7b17ebfa205a3cf4630624663`.
 
-### Preserved features
+- `NAJXBox_Manager_Creator.exe` is the canonical updater path.
+- `CNBOX_Manager_Creator.exe` is the compatibility alias.
+- `NAJXBox_Manager_Creator_v2.1.7.exe` is the versioned release.
 
-- R4 manual live NA MoE threshold button (blue); Creator Box/MoE old test auto-discard on proven absence; per-file SHA guard blocks unsafe forced rollback.
-- Correct Box/MoE/Language green update suffix and black installed/current versions.
-- R6 Aslain physical NotInstalled with native WoT readme placeholders, plus actionable missing original-English-language-backup prompt.
-- No new game Box/MoE/Language payload bytes were changed by this Manager release.
-
-### Live binary aliases
-
-- `CNBOX_Manager.exe` — legacy Public compatibility alias.
-- `NAJXBox_Manager.exe` — canonical Public alias.
-- `NAJXBox_Manager_v2.1.6.exe` — immutable versioned Public binary.
-- `CNBOX_Manager_Creator.exe` — legacy Creator compatibility alias.
-- `NAJXBox_Manager_Creator.exe` — canonical Creator alias.
-- `NAJXBox_Manager_Creator_v2.1.6.exe` — immutable versioned Creator binary.
-
-The previous exact **2.1.5** binaries are **Google Drive-only rollback HISTORY**: original [Public+Creator bundle](https://drive.google.com/file/d/1javYKKLXdio5-mZcugVTsBSXb50mmmv3/view), ZIP SHA `8943d45aee034aae3ec36ef0c16b9a3160076540e1e1c410a09d6a735c3c707f`, exact old Public `47706d47671df61787a4fc8b5088e178b1fcc0c595590635a77f183d1bc469d5` / Creator `682a1804d76bf8d0fb9d22b26934d780889c86135acdef49649c96d703e368f8`. No old-version GitHub EXE remains online. Old 2.1.6 PRESECURITY/PR16 binaries missing Creator safety and green UI are SUPERSEDED, never current.
-
-Current formal exact-release manifest: `NAJXBox_Manager_2.1.6_RELEASE_MANIFEST.json` and private engineering manifest/README. Legacy 2.1.5 release-exception JSON remains historical and does not define current policy.
+Creator is excluded from Gitee. The prior 2.1.6 files are archived. Roll back active language tests in Creator before reverting the application. Automated tests passed. Physical client rollback was not tested for this release.
